@@ -3,7 +3,38 @@ import csv
 import sys
 
 import chemprop
+from chemprop.features.featurization import PARAMS as FEATURIZATION
 from chemprop.train.make_predictions import load_model
+
+# The three ensembles featurise the input identically (rdkit_2d_normalized descriptors, no
+# feature scaling, default atom and bond settings), so the molecules and descriptors are
+# computed once and reused instead of once per ensemble. make_predictions() reads them through
+# load_data(); wrapping that function leaves the vendored chemprop unchanged. The cache key
+# includes every setting that affects featurisation, so data is only reused when they match.
+_make_predictions_module = sys.modules["chemprop.train.make_predictions"]
+_load_data = _make_predictions_module.load_data
+_data_cache = {}
+
+
+def _load_data_once(args, smiles):
+    key = (
+        tuple(s[0] for s in smiles),
+        tuple(args.features_generator or ()),
+        args.no_features_scaling,
+        FEATURIZATION.EXPLICIT_H,
+        FEATURIZATION.ADDING_H,
+        FEATURIZATION.REACTION,
+        FEATURIZATION.REACTION_MODE,
+        FEATURIZATION.KEEP_ATOM_MAP,
+        FEATURIZATION.EXTRA_ATOM_FDIM,
+        FEATURIZATION.EXTRA_BOND_FDIM,
+    )
+    if key not in _data_cache:
+        _data_cache[key] = _load_data(args, smiles)
+    return _data_cache[key]
+
+
+_make_predictions_module.load_data = _load_data_once
 
 # parse arguments
 input_file = sys.argv[1]
@@ -25,7 +56,7 @@ def predict(checkpoint_dir, smiles_list):
     """Predict for every molecule with one ensemble, loading it only once.
 
     The ensemble is loaded up front with load_model() and handed to
-    make_predictions() as model_objects, so the 11 checkpoints are read once for
+    make_predictions() as model_objects, so its 20 checkpoints are read once for
     the whole batch instead of once per molecule.
     """
     arguments = [
