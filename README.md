@@ -3,7 +3,7 @@
 Reports predicted cytotoxicity against three human cell types, liver carcinoma (HepG2), primary skeletal muscle and lung fibroblast, so antibacterial candidates can be screened for host toxicity alongside activity. Wong and co-workers counter-screened the same 39,312-compound library behind the companion antibiotic model, reading viability two to three days after dosing at 10 uM and calling a compound cytotoxic below 90% viability, which labelled 8.5%, 3.8% and 8.8% of the library respectively. Cell assays catch direct cellular damage, not toxicity arising through metabolism or accumulation.
 
 This model was incorporated on 2024-02-05.
-Last packaged on 2026-09-08.
+Last packaged on 2026-12-11.
 
 ## Information
 ### Identifiers
@@ -45,12 +45,12 @@ Below are the **Output Columns** of the model:
 ### Resource Consumption
 - **Model Size (Mb):** `4888`
 - **Environment Size (Mb):** `5615`
-- **Image Size (Mb):** `7139.19`
+- **Image Size (Mb):** `5392.68`
 
 **Computational Performance (seconds):**
-- 10 inputs: `40.18`
-- 100 inputs: `54.28`
-- 10000 inputs: `1609.73`
+- 10 inputs: `40.49`
+- 100 inputs: `97.62`
+- 10000 inputs: `-1`
 
 ### References
 - **Source Code**: [https://github.com/felixjwong/antibioticsai](https://github.com/felixjwong/antibioticsai)
