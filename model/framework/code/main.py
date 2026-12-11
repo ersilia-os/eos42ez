@@ -3,32 +3,35 @@ import csv
 import sys
 
 import chemprop
-from chemprop.features.featurization import PARAMS as FEATURIZATION
+import chemprop.features.featurization as featurization
 from chemprop.train.make_predictions import load_model
-from rdkit import Chem
+from rdkit import Chem, RDLogger
 
 # The three ensembles featurise the input identically (rdkit_2d_normalized descriptors, no
 # feature scaling, default atom and bond settings), so the molecules and descriptors are
 # computed once and reused instead of once per ensemble. make_predictions() reads them through
 # load_data(); wrapping that function leaves the vendored chemprop unchanged. The cache key
 # includes every setting that affects featurisation, so data is only reused when they match.
+# make_predictions() replaces the module-level PARAMS object (set_features() calls
+# reset_featurization_parameters()) before it calls load_data(), so the key reads it at call time.
 _make_predictions_module = sys.modules["chemprop.train.make_predictions"]
 _load_data = _make_predictions_module.load_data
 _data_cache = {}
 
 
 def _load_data_once(args, smiles):
+    params = featurization.PARAMS
     key = (
         tuple(s[0] for s in smiles),
         tuple(args.features_generator or ()),
         args.no_features_scaling,
-        FEATURIZATION.EXPLICIT_H,
-        FEATURIZATION.ADDING_H,
-        FEATURIZATION.REACTION,
-        FEATURIZATION.REACTION_MODE,
-        FEATURIZATION.KEEP_ATOM_MAP,
-        FEATURIZATION.EXTRA_ATOM_FDIM,
-        FEATURIZATION.EXTRA_BOND_FDIM,
+        params.EXPLICIT_H,
+        params.ADDING_H,
+        params.REACTION,
+        params.REACTION_MODE,
+        params.KEEP_ATOM_MAP,
+        params.EXTRA_ATOM_FDIM,
+        params.EXTRA_BOND_FDIM,
     )
     if key not in _data_cache:
         _data_cache[key] = _load_data(args, smiles)
@@ -83,9 +86,14 @@ def has_heavy_atoms(smiles):
 
     RDKit reads an empty SMILES as a molecule with no atoms, and chemprop's prediction step only
     rejects SMILES that fail to parse, so such inputs would otherwise get predictions. This is
-    the test chemprop applies to its training data (filter_invalid_smiles).
+    the test chemprop applies to its training data (filter_invalid_smiles). RDKit logging is
+    switched off here because chemprop has already reported each SMILES that fails to parse.
     """
-    mol = Chem.MolFromSmiles(smiles)
+    RDLogger.DisableLog("rdApp.*")
+    try:
+        mol = Chem.MolFromSmiles(smiles)
+    finally:
+        RDLogger.EnableLog("rdApp.*")
     return mol is not None and mol.GetNumHeavyAtoms() > 0
 
 
@@ -104,21 +112,21 @@ def as_float_string(prediction):
 with open(input_file, "r") as f:
     reader = csv.reader(f)
     next(reader)  # skip header
-    smiles_list = [r[0] for r in reader]
+    smiles_list = [r[0] if r else "" for r in reader]  # a blank line is an empty input
 
-# Run each ensemble over the whole batch, freeing it before loading the next one
+# Run each ensemble over the whole batch, freeing it before loading the next one. An error in
+# an ensemble stops the run instead of leaving its column silently empty.
 columns = []
 for checkpoint_dir in MODELS:
-    try:
-        preds = predict(checkpoint_dir, smiles_list)
-        column = [as_float_string(p) for p in preds]
-        column += [""] * (len(smiles_list) - len(column))  # never write a short column
-        columns.append(column)
-    except Exception:
-        columns.append([""] * len(smiles_list))
+    if smiles_list:
+        column = [as_float_string(p) for p in predict(checkpoint_dir, smiles_list)]
+    else:
+        column = []
+    column += [""] * (len(smiles_list) - len(column))  # never write a short column
+    columns.append(column)
 
 with open(output_file, "w") as f:
-    writer = csv.writer(f)
+    writer = csv.writer(f, lineterminator="\n")
     writer.writerow(["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"])  # header with column names
     for i, smiles in enumerate(smiles_list):
         if has_heavy_atoms(smiles):
