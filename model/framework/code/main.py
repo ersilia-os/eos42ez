@@ -5,6 +5,7 @@ import sys
 import chemprop
 from chemprop.features.featurization import PARAMS as FEATURIZATION
 from chemprop.train.make_predictions import load_model
+from rdkit import Chem
 
 # The three ensembles featurise the input identically (rdkit_2d_normalized descriptors, no
 # feature scaling, default atom and bond settings), so the molecules and descriptors are
@@ -77,6 +78,17 @@ def predict(checkpoint_dir, smiles_list):
     return preds
 
 
+def has_heavy_atoms(smiles):
+    """Return True if the SMILES parses to a molecule with at least one heavy atom.
+
+    RDKit reads an empty SMILES as a molecule with no atoms, and chemprop's prediction step only
+    rejects SMILES that fail to parse, so such inputs would otherwise get predictions. This is
+    the test chemprop applies to its training data (filter_invalid_smiles).
+    """
+    mol = Chem.MolFromSmiles(smiles)
+    return mol is not None and mol.GetNumHeavyAtoms() > 0
+
+
 def as_float_string(prediction):
     """Return the prediction as a string, or "" if it is not a number.
 
@@ -108,5 +120,8 @@ for checkpoint_dir in MODELS:
 with open(output_file, "w") as f:
     writer = csv.writer(f)
     writer.writerow(["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"])  # header with column names
-    for i in range(len(smiles_list)):
-        writer.writerow([column[i] for column in columns])
+    for i, smiles in enumerate(smiles_list):
+        if has_heavy_atoms(smiles):
+            writer.writerow([column[i] for column in columns])
+        else:
+            writer.writerow([""] * len(columns))
