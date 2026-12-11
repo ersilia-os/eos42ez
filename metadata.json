@@ -46,8 +46,8 @@
         "ARM64"
     ],
     "Apptainer": "https://models-sif.s3.eu-north-1.amazonaws.com/eos42ez_v1.sif",
-    "Model Size": 1401.0,
-    "Environment Size": 5612.0,
+    "Model Size": 4888.0,
+    "Environment Size": 5615.0,
     "Image Size": 7139.19,
     "Computational Performance 1": 40.18,
     "Computational Performance 2": 33.96,
